@@ -207,13 +207,13 @@ input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
 #seatView.on{opacity:1;pointer-events:auto}
 #seatImg{position:relative;flex:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 8%,#000 92%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 8%,#000 92%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
 #seatImg.fullw{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent)}
-#seatPic{display:block;width:100%;height:100%;max-width:none}
+#seatPic{display:block;width:100%;height:100%;background-size:100% 100%;background-repeat:no-repeat}
 #seatGlow{position:absolute;inset:0;background:radial-gradient(circle at 44% 28%,rgba(255,200,120,.26),rgba(255,200,120,0) 42%);animation:svflick 3.2s ease-in-out infinite alternate;pointer-events:none}
 @keyframes svflick{0%{opacity:.75}40%{opacity:1}70%{opacity:.85}100%{opacity:.95}}
 #seatDim{position:absolute;inset:0;background:radial-gradient(circle at 45% 35%,rgba(10,6,3,.78),rgba(5,3,2,.95) 70%);opacity:0;transition:opacity 1.2s;pointer-events:none}
 #seatClock{position:absolute;left:64.957%;top:46.575%;width:23.077%;height:18.151%;pointer-events:none}
 #seatFace{position:absolute;left:46.3%;top:60.4%;width:44.44%;height:45.28%;transform:translate(-50%,-50%);transition:opacity .45s}
-#seatBack{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;transition:opacity .45s;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 88%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 88%,transparent 100%)}
+#seatBack{position:absolute;inset:0;width:100%;height:100%;background-size:100% 100%;background-repeat:no-repeat;opacity:0;transition:opacity .45s;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 88%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 88%,transparent 100%)}
 #seatClock.back #seatBack{opacity:1}
 #seatClock.back #seatFace{opacity:0}
 #seatClockBtn{position:absolute;left:65%;top:44%;width:23%;height:22%;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -224,9 +224,9 @@ input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
 
 <canvas id="scene" aria-label="3D 열람실"></canvas>
 <div id="seatView" aria-hidden="true"><div id="seatImg">
-  <img id="seatPic" alt="">
+  <div id="seatPic" role="presentation"></div>
   <div id="seatGlow"></div><div id="seatDim"></div>
-  <div id="seatClock"><canvas id="seatFace" width="256" height="256"></canvas><img id="seatBack" alt=""></div>
+  <div id="seatClock"><canvas id="seatFace" width="256" height="256"></canvas><div id="seatBack" role="presentation"></div></div>
   <button id="seatClockBtn" aria-label="시계 돌려놓기"></button>
 </div><div id="seatTimer" hidden></div></div>
 
@@ -1017,7 +1017,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Sound.ctx
 /* ---------- no auto-zoom on input focus (iOS) ---------- */
 try{const vm=document.querySelector('meta[name=viewport]');if(vm&&!/maximum-scale/.test(vm.content))vm.content+=',maximum-scale=1';}catch(e){}
 /* ---------- seated desk view ---------- */
-$('seatPic').src=DESK_IMG;
+$('seatPic').style.backgroundImage='url('+DESK_IMG+')';
 function seatLayout(){const el=$('seatImg'),vw=innerWidth,vh=innerHeight,ar=1170/1460;let hb=60;try{hb=document.querySelector('.hud').getBoundingClientRect().bottom}catch(e){}const T=Math.round(hb+96);
   let w=vw,h=w/ar;if(h>vh-T){h=Math.max(vh-T,vh*.55);w=h*ar}el.style.width=w+'px';el.style.height=h+'px';el.style.marginTop=T+'px';el.style.transform='none';el.classList.toggle('fullw',w>=vw-1);if(!$('seatTimer').hidden)seatTimerPos()}
 addEventListener('resize',seatLayout);seatLayout();
@@ -1027,7 +1027,7 @@ addEventListener('resize',()=>{if(!$('seatTimer').hidden)seatTimerPos()});
 function seatShow(o){seatOn=o;$('btnView').hidden=!o;$('btnView').textContent=seatPref==='desk'?'홀 보기':'책상 보기';const on=o&&seatPref==='desk';seatLayout();$('seatView').classList.toggle('on',on);deskOn=on;pointers.clear();drag=null;pinch=0;if(!on)renderTimer();if(on){$('seatClock').classList.toggle('back',clockHidden);drawSeatClock();updateUserLamp();renderTimer()}else $('seatTimer').hidden=true}
 $('btnView').addEventListener('click',e=>{e.stopPropagation();seatPref=seatPref==='desk'?'hall':'desk';store.set('lh.seatView',seatPref);seatShow(seatOn)});
 $('seatClockBtn').addEventListener('click',e=>{e.stopPropagation();toggleClock()});
-$('seatBack').src=CLOCK_BACK;
+$('seatBack').style.backgroundImage='url('+CLOCK_BACK+')';
 function drawSeatClock(){const g=$('seatFace').getContext('2d'),c=128,k=256/120;g.clearRect(0,0,256,256);
   const d=new Date(),h=d.getHours()%12,m=d.getMinutes(),s=d.getSeconds();
   const hand=(a,len,tail,w,col)=>{g.save();g.translate(c,c);g.scale(1,1/1.04);g.rotate(a);g.fillStyle=col;g.beginPath();g.moveTo(-w*k,tail*k);g.lineTo(-w*.35*k,-len*k);g.lineTo(0,-(len+2)*k);g.lineTo(w*.35*k,-len*k);g.lineTo(w*k,tail*k);g.closePath();g.fill();g.restore()};

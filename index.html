@@ -194,6 +194,7 @@ input[type=range]:disabled{opacity:.55}
 .sheet > *{flex-shrink:0}
 .toast{white-space:pre-line}
 .sv-dummy{}
+.rec-io{display:flex;gap:8px;flex-wrap:wrap}.rec-io .btn{flex:1 1 30%;width:auto;min-width:0;font-size:13px;padding:10px 8px}
 .gap-opts{display:flex;flex-direction:column;gap:8px}.gap-opts .btn{width:100%}
 .gap-pick{display:flex;gap:8px;align-items:center}.gap-pick input{flex:1;min-width:0;background:rgba(239,227,204,.05);border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:var(--parch);font-family:var(--f-ui)}
 .hud-br{display:none}
@@ -296,6 +297,10 @@ input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
   <div id="byMs" style="display:flex;flex-direction:column;gap:10px"></div>
   <h3>세션</h3>
   <ol class="sessions" id="sessions"></ol>
+  <h3>내려받기 · 백업</h3>
+  <div class="rec-io"><button class="btn" id="btnCsv">엑셀로 내려받기</button><button class="btn" id="btnBackup">백업 저장</button><button class="btn" id="btnRestore">백업 불러오기</button></div>
+  <p class="note" style="font-size:11px;opacity:.75">백업 파일에는 기록과 소리·목표·화면 설정이 들어 있어요. 다른 기기나 브라우저에서 불러오면 그대로 이어져요.</p>
+  <input type="file" id="restoreFile" accept=".json,application/json" hidden>
 </aside>
 
 <div class="modal" id="endModal" hidden>
@@ -1040,7 +1045,10 @@ const I18N={
 '타이머 일시정지\n한 번 더 누르면 다시 시작':'Timer paused\nTap again to resume',
 '휴식이 끝났어요. 준비되면 다시 시작하세요':"Break's over. Resume when you're ready",
 '오늘의 기록':"Today's record",'원고':'Manuscript','쓴 글자 수':'Characters written','한 줄 메모':'One-line note','예: 2400':'e.g. 2400','예: 3장 첫 장면 완성':'e.g. Finished the first scene of ch. 3',
-'기록 저장':'Save','계속 쓰기':'Keep writing','더 앉아 있기':'Stay seated','기록 없이 일어나기':'Leave without saving','제목 없는 원고':'Untitled manuscript','빈 자리를 고르면 지난 작업을 이어서 쓸 수 있어요':'Pick an empty seat to continue your last session','지난 작업을 이어서 써요':'Continuing your last session',
+'기록 저장':'Save','계속 쓰기':'Keep writing','더 앉아 있기':'Stay seated','기록 없이 일어나기':'Leave without saving','제목 없는 원고':'Untitled manuscript','내려받기 · 백업':'Download · Backup','엑셀로 내려받기':'Download for Excel','백업 저장':'Save backup','백업 불러오기':'Load backup',
+'백업 파일에는 기록과 소리·목표·화면 설정이 들어 있어요. 다른 기기나 브라우저에서 불러오면 그대로 이어져요.':'A backup holds your records and your sound, goal and display settings. Load it on another device or browser to pick up where you left off.',
+'이 화면에서는 파일을 내려받을 수 없어요':"Files can't be downloaded here",'아직 내려받을 기록이 없어요':'No records to download yet','기록을 엑셀 파일로 내려받았어요':'Records downloaded for Excel','백업 파일을 저장했어요':'Backup saved',
+'Lamplight Hall 백업 파일이 아니에요':"That's not a Lamplight Hall backup file",'일어나면 설정이 적용돼요':'Settings apply after you stand up','백업을 불러오지 못했어요':"Couldn't load the backup",'빈 자리를 고르면 지난 작업을 이어서 쓸 수 있어요':'Pick an empty seat to continue your last session','지난 작업을 이어서 써요':'Continuing your last session',
 '언제까지 썼나요?':'When did you stop writing?','지금까지 모두':'All of it, up to now','끝난 시각 직접 고르기':'Pick the end time','이 시각까지':'Up to this time','지난번 작업이 남아 있어요':'Your last session is still open','기록하지 않기':"Don't record",'끝난 시각':'End time','끝난 시각을 골라 주세요':'Pick an end time','이어서 쓸 수 있게 자리를 그대로 두었어요':'Your seat was kept so you can pick up where you left off',
 '나의 기록':'My records','닫기':'Close','아직 기록이 없어 예시를 보여드려요. 첫 작업을 저장하면 내 기록으로 바뀌어요.':'No records yet, so here are examples. Save your first session to see your own.',
 '최근 7일 집중':'Focus, last 7 days','작업한 날':'Days written','원고별':'By manuscript','세션':'Sessions','예시':'Example',
@@ -1068,6 +1076,7 @@ function trCore(c,user){if(I18N[c]!==undefined)return I18N[c];if(user)return nul
   if(m=c.match(/^(.+) · 집중 (.+) · 마지막으로 본 시각 (.+)$/))return (trCore(m[1],true)||m[1])+' · Focus '+(trCore(m[2])||m[2])+' · last seen '+m[3];
   if(m=c.match(/^(.+)까지 기록하기$/))return 'Record up to '+m[1];
   if(m=c.match(/^(.+)까지만$/))return 'Only up to '+m[1];
+  if(m=c.match(/^백업을 불러왔어요 · 기록 (\d+)개 추가\n설정을 적용하려고 다시 열어요$/))return 'Backup loaded · '+m[1]+' records added\nReopening to apply settings';
   if(m=c.match(/^목표 (\d+)분$/))return 'Goal '+m[1]+' min';
   if(m=c.match(/^휴식 (\d+)분$/))return 'Break '+m[1]+' min';
   if(m=c.match(/^(.+) 집중을 기록했어요$/))return 'Saved '+trCore(m[1])+' of focus';
@@ -1141,6 +1150,24 @@ function applyPending(){const v=pendingLive;if(!v)return;pendingLive=null;Object
   tickTime();updateUserLamp();renderDesk();renderTimer();Sound.refresh();saveLive();setTimeout(()=>toast('지난 작업을 이어서 써요'),1600)}
 setInterval(tickTime,1000);
 document.addEventListener('visibilitychange',()=>{tickTime();try{if(seated!==null&&!$('desk').hidden)renderDesk()}catch(e){}});
+
+/* ---------- records: excel download + backup ---------- */
+function saveBlob(name,text,type){try{const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}catch(e){toast('이 화면에서는 파일을 내려받을 수 없어요')}}
+const ymd=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+$('btnCsv').onclick=()=>{const recs=store.get('lh.records',[]);if(!recs.length){toast('아직 내려받을 기록이 없어요');return}
+  const en=LANG==='en',q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',p=n=>String(n).padStart(2,'0');
+  const head=en?['Date','Time','Manuscript','Focus (min)','Break (min)','Breaks','Characters','Note']:['날짜','시각','원고','집중(분)','휴식(분)','휴식 횟수','글자 수','메모'];
+  const rows=recs.slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(r=>{const d=new Date(r.date);return [ymd(d),p(d.getHours())+':'+p(d.getMinutes()),r.ms,Math.round((r.focusMs||0)/60000),Math.round((r.breakMs||0)/60000),r.breaks||0,r.words||0,r.memo||''].map(q).join(',')});
+  saveBlob('lamplight-records-'+ymd(new Date())+'.csv','﻿'+[head.map(q).join(',')].concat(rows).join('\r\n'),'text/csv;charset=utf-8');toast('기록을 엑셀 파일로 내려받았어요')};
+$('btnBackup').onclick=()=>{const data={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('lh.')&&k!=='lh.live')data[k]=localStorage.getItem(k)}}catch(e){}
+  saveBlob('lamplight-backup-'+ymd(new Date())+'.json',JSON.stringify({app:'lamplight-hall',v:1,exported:new Date().toISOString(),data},null,1),'application/json');toast('백업 파일을 저장했어요')};
+$('btnRestore').onclick=()=>{$('restoreFile').value='';$('restoreFile').click()};
+$('restoreFile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{let j;try{j=JSON.parse(rd.result)}catch(err){j=null}
+  if(!j||j.app!=='lamplight-hall'||!j.data){toast('Lamplight Hall 백업 파일이 아니에요');return}
+  try{let added=0;const cur=store.get('lh.records',[]),ids=new Set(cur.map(r=>r.id));let inc=[];try{inc=JSON.parse(j.data['lh.records']||'[]')}catch(err){}
+    inc.forEach(r=>{if(r&&!ids.has(r.id)){cur.push(r);ids.add(r.id);added++}});cur.sort((a,b)=>new Date(b.date)-new Date(a.date));
+    Object.keys(j.data).forEach(k=>{if(k.startsWith('lh.')&&k!=='lh.records'&&k!=='lh.live')localStorage.setItem(k,j.data[k])});store.set('lh.records',cur);
+    toast(`백업을 불러왔어요 · 기록 ${added}개 추가\n설정을 적용하려고 다시 열어요`);setTimeout(()=>{if(seated===null)location.reload();else toast('일어나면 설정이 적용돼요')},2200);renderRecords()}catch(err){toast('백업을 불러오지 못했어요')}};rd.readAsText(f)};
 
 /* ---------- loop ---------- */
 let last=performance.now(),uiT=0;

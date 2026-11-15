@@ -1214,7 +1214,7 @@ function renderStats(){const el=$('stRot');if(!el)return;const st=sbStats;if(!st
   if(w>0)L.push(en?`<b>${f(w)}</b> ${w===1?'writer':'writers'} wrote here today`:`오늘 <b>${f(w)}</b>명의 작가가 글을 썼어요`);
   if(h>0)L.push(en?`<b>${f(h)}</b> ${h===1?'hour':'hours'} of lamplight have gathered`:`<b>${f(h)}</b>시간의 불빛이 쌓였어요`);
   if(!L.length){el.innerHTML='';return}el.innerHTML=L.map(x=>`<span>${x}</span>`).join('');requestAnimationFrame(()=>{const f=el.querySelector('span');if(f)f.classList.add('on')})}
-{let k=0;setInterval(()=>{const sp=document.querySelectorAll('#stRot span');if(sp.length<2)return;k=k%sp.length;sp[k].classList.remove('on');k=(k+1)%sp.length;const n=sp[k];setTimeout(()=>n.classList.add('on'),700)},4500)}
+setInterval(()=>{const sp=[...document.querySelectorAll('#stRot span')];if(sp.length<2)return;const k=sp.findIndex(x=>x.classList.contains('on'));if(k<0)return;sp[k].classList.remove('on');const n=sp[(k+1)%sp.length];setTimeout(()=>{if(n.isConnected&&!document.querySelector('#stRot span.on'))n.classList.add('on')},700)},4500);
 sbRpc('log_visit',{p_anon:sbAnon,p_lang:LANG,p_device:sbDev}).then(()=>sbRpc('get_stats')).then(j=>{if(j&&typeof j==='object'){sbStats=j;renderStats()}});
 
 setTimeout(()=>{if(mode==='outside')setMode('outside')},0);

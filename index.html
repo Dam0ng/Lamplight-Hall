@@ -578,12 +578,18 @@ seats.forEach((st,i)=>{const cx=st.tx+st.s*1.05;
   shadeMesh.setColorAt(i,LAMP_OFF);torsoMesh.setColorAt(i,coat[i%coat.length]);
   setI(torsoMesh,i,0,0,0,ZERO);setI(headMesh,i,0,0,0,ZERO)});
 [seatMesh,backMesh,legMesh,stemMesh,baseMesh,shadeMesh,torsoMesh,headMesh,hitMesh].forEach(m=>scene.add(m));
-const lampGlow=glowPoints(lampPos,1.5,[0,0,0]);
-const pool=new THREE.InstancedMesh(new THREE.PlaneGeometry(2.6,2.6),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.7}),N);
+const lampGlow=glowPoints(lampPos,0.6,[0,0,0]);/* small enough to stay above the table top, so the table never cuts it */
+const pool=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.6,1.6),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.7}),N);
 {const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2),m=new THREE.Matrix4();lampPos.forEach((p,i)=>{m.compose(new THREE.Vector3(p[0],0.83,p[2]),q,new THREE.Vector3(1,1,1));pool.setMatrixAt(i,m);pool.setColorAt(i,new THREE.Color(0,0,0))})}
 scene.add(pool);
 const trimMesh=new THREE.InstancedMesh(new THREE.TorusGeometry(0.17,0.012,6,20),new THREE.MeshBasicMaterial({color:0xd4a44a}),N);
 {const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2),m=new THREE.Matrix4(),one=new THREE.Vector3(1,1,1);lampPos.forEach((p,i)=>{m.compose(new THREE.Vector3(p[0],1.03,p[2]),q,one);trimMesh.setMatrixAt(i,m)})}scene.add(trimMesh);
+/* the shade's inside (seen through the top opening) gets its own colour, so a lit lamp can glow brighter inside than outside */
+const shadeIn=new THREE.InstancedMesh(shadeMesh.geometry,new THREE.MeshBasicMaterial({side:THREE.BackSide}),N);shadeIn.instanceMatrix=shadeMesh.instanceMatrix;shadeIn.frustumCulled=shadeMesh.frustumCulled;for(let i=0;i<N;i++)shadeIn.setColorAt(i,LAMP_OFF);shadeMesh.material.side=THREE.FrontSide;scene.add(shadeIn);const SHADE_OUT=1.12,SHADE_IN=1.5,tmpIn=new THREE.Color(),tmpIn2=new THREE.Color();
+/* while choosing a seat, even unlit shades show a faint glow inside; once seated it goes dark so the lamp across the table doesn't look lit */
+let innerOffBoost=1.5;const lampTint=new Array(N).fill(null);
+function setInner(i){tmpIn.copy(LAMP_OFF).multiplyScalar(innerOffBoost).lerp(tmpIn2.copy(lampTint[i]||LAMP_ON).multiplyScalar(SHADE_IN),lampLevel[i]);shadeIn.setColorAt(i,tmpIn)}
+function setInnerOff(b){if(innerOffBoost===b)return;innerOffBoost=b;for(let i=0;i<N;i++)setInner(i);shadeIn.instanceColor.needsUpdate=true}
 const fpool=new THREE.InstancedMesh(new THREE.PlaneGeometry(2.4,2.4),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.16}),N);
 {const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2),m=new THREE.Matrix4();seats.forEach((st,i)=>{m.compose(new THREE.Vector3(st.tx+st.s*1.0,0.015,st.z),q,new THREE.Vector3(1,1,1));fpool.setMatrixAt(i,m);fpool.setColorAt(i,new THREE.Color(0,0,0))})}
 fpool.visible=false;scene.add(fpool);
@@ -606,7 +612,7 @@ function updCandles(t){const gp=candGlow.geometry.attributes.position,gc=candGlo
   candM.instanceMatrix.needsUpdate=true;flameM.instanceMatrix.needsUpdate=true;gp.needsUpdate=true;gc.needsUpdate=true}
 updCandles(0);
 const lampLevel=new Float32Array(N);
-function setLamp(i,level,tint){lampLevel[i]=level;tmpC.copy(LAMP_OFF).lerp(tint||LAMP_ON,level);shadeMesh.setColorAt(i,tmpC);shadeMesh.instanceColor.needsUpdate=true;
+function setLamp(i,level,tint){lampLevel[i]=level;tmpC.copy(LAMP_OFF).lerp(tmpIn2.copy(tint||LAMP_ON).multiplyScalar(typeof SHADE_OUT!=='undefined'?SHADE_OUT:1),level);shadeMesh.setColorAt(i,tmpC);shadeMesh.instanceColor.needsUpdate=true;if(typeof shadeIn!=='undefined'){lampTint[i]=tint||null;setInner(i);shadeIn.instanceColor.needsUpdate=true}
   const t=tint||LAMP_LIGHT;lampCol.setXYZ(i,t.r*level,t.g*level*.85,t.b*level*.6);lampCol.needsUpdate=true;if(typeof pool!=='undefined'){tmpC.setRGB(t.r*level,t.g*level*.78,t.b*level*.45);pool.setColorAt(i,tmpC);pool.instanceColor.needsUpdate=true;if(typeof fpool!=='undefined'){fpool.setColorAt(i,tmpC);fpool.instanceColor.needsUpdate=true}}}
 function setAvatar(i,on){const st=seats[i];if(on){setI(torsoMesh,i,st.tx+st.s*1.1,0.82,st.z);setI(headMesh,i,st.tx+st.s*1.05,1.3,st.z)}else{setI(torsoMesh,i,0,0,0,ZERO);setI(headMesh,i,0,0,0,ZERO)}torsoMesh.instanceMatrix.needsUpdate=true;headMesh.instanceMatrix.needsUpdate=true}
 function applySeat(i){const st=seats[i];if(st.state==='me')return;if(st.state==='focus'){setLamp(i,1);setAvatar(i,true)}else if(st.state==='break'){setLamp(i,.22);setAvatar(i,false)}else{setLamp(i,0);setAvatar(i,false)}}
@@ -634,16 +640,16 @@ const skyCols=PER==='day'?['#5f9ad6','#a9cdee','#f3e6c8']:PER==='evening'?['#0e1
 const skyTex=tex(16,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,skyCols[0]);gr.addColorStop(.38,skyCols[1]);gr.addColorStop(.5,skyCols[2]);gr.addColorStop(.53,'#1a1820');gr.addColorStop(1,'#0a0a10');g.fillStyle=gr;g.fillRect(0,0,w,h)});
 ext.add(new THREE.Mesh(new THREE.SphereGeometry(330,32,16),new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false})));
 if(PER!=='day'){const sp=[];for(let i=0;i<260;i++){const a=rnd()*Math.PI*2,e=0.25+rnd()*1.2;sp.push(C.x+Math.cos(a)*Math.cos(e)*300,C.y+Math.sin(e)*300,C.z+Math.sin(a)*Math.cos(e)*300)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xdfe6ff,size:1.6,sizeAttenuation:false,fog:false,transparent:true,opacity:PER==='night'?.8:.35})))}
-{const disc=(()=>{const n=256,c=n/2,cv=document.createElement('canvas');cv.width=cv.height=n;const g=cv.getContext('2d');let r0,st;
-    if(PER==='night'){r0=30;st=[[0,200,215,255,.35],[1,200,215,255,0]];
+{const disc=(()=>{const n=PER==='night'?512:256,c=n/2,cv=document.createElement('canvas');cv.width=cv.height=n;const g=cv.getContext('2d');let r0,st,r1=c;
+    if(PER==='night'){r0=30;r1=256;st=[[0.0,200,215,255,0.35],[0.083,200,215,255,0.2993],[0.167,200,215,255,0.2521],[0.25,200,215,255,0.2085],[0.333,200,215,255,0.1687],[0.417,200,215,255,0.1327],[0.5,200,215,255,0.1005],[0.583,200,215,255,0.0724],[0.667,200,215,255,0.0484],[0.75,200,215,255,0.0289],[0.833,200,215,255,0.0139],[0.917,200,215,255,0.004],[1.0,200,215,255,0.0]];/* moon halo: same strength next to the moon, fading gradually all the way out to 2x */
       const m=g.createRadialGradient(c-12,c-12,6,c,c,46);m.addColorStop(0,'#fbf6e6');m.addColorStop(1,'#d9d3c0');g.fillStyle=m;g.beginPath();g.arc(c,c,44,0,7);g.fill();
       g.fillStyle='rgba(150,145,130,.35)';g.save();g.beginPath();g.arc(c,c,44,0,7);g.clip();[[c-14,c-8,9],[c+12,c+6,7],[c-4,c+18,6],[c+16,c-16,4],[c-20,c+14,3.5]].forEach(([x,y,r])=>{g.beginPath();g.arc(x,y,r,0,7);g.fill()});g.restore()}
     else{const day=PER==='day';r0=20;st=day?[[0,255,250,225,.9],[.25,255,240,200,.35],[1,255,200,140,0]]:[[0,255,190,110,.8],[.25,255,150,80,.35],[1,255,200,140,0]];
       g.fillStyle=day?'#fffaf0':'#ffd08a';g.beginPath();g.arc(c,c,30,0,7);g.fill()}
-    return glowData(n,r0,c,st,g.getImageData(0,0,n,n).data,true)})();
+    return glowData(n,r0,r1,st,g.getImageData(0,0,n,n).data,true)})();
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:disc,fog:false,depthWrite:false,transparent:true}));
   const el=PER==='day'?0.32:PER==='evening'?0.04:0.3,az=0.62,dist=260;sp.position.set(-Math.sin(az)*Math.cos(el)*dist,Math.sin(el)*dist,-Math.cos(az)*Math.cos(el)*dist);
-  const sz=PER==='night'?34:PER==='day'?46:60;sp.scale.set(sz,sz,1);ext.add(sp)}
+  const sz=PER==='night'?68:PER==='day'?46:60;sp.scale.set(sz,sz,1);ext.add(sp)}
 const SEG=16,TS=-Math.PI/SEG,apo=r=>r*Math.cos(Math.PI/SEG);
 const stoneB=(rx,ry)=>new THREE.MeshLambertMaterial({map:ptex(TX.stone,[rx,ry],true),color:0xf2dcb8,emissive:0x2a1a0c});
 const stoneM=(rx,ry)=>new THREE.MeshLambertMaterial({map:ptex(TX.stoneU,[Math.max(1,rx*.5),Math.max(1,ry*.5)],true),color:0xf2dcb8,emissive:0x2a1a0c});
@@ -808,9 +814,9 @@ function sit(i){clearHover();seated=i;const st=seats[i];st.state='me';
   paper.position.set(st.tx+st.s*0.46,0.825,st.z);deskClockPivot.position.set(st.tx+st.s*0.32,0.82,st.z-0.2*st.s);clockBase=st.s*Math.PI/2-0.25;clockYaw=clockBase+(clockHidden?Math.PI:0);deskClockPivot.rotation.set(0,clockYaw,0);deskClockPivot.visible=true;paper.rotation.y=st.s>0?Math.PI/2+0.08:-Math.PI/2-0.08;paper.visible=true;
   const lp=lampPos[i];userLight.position.set(lp[0],lp[1]+0.1,lp[2]);
   $('hint').hidden=true;
-  tweenTo(new THREE.Vector3(st.tx+st.s*1.12,1.32,st.z),st.s*Math.PI/2,-0.36,3200,()=>{$('desk').hidden=false;renderDesk();seatShow(true)});
+  tweenTo(new THREE.Vector3(st.tx+st.s*1.12,1.32,st.z),st.s*Math.PI/2,-0.36,3200,()=>{if(seated===i)setInnerOff(1);$('desk').hidden=false;renderDesk();seatShow(true)});
   updateUserLamp();updateCount();if(pendingLive&&!asking)applyPending();setTimeout(sbBeat,1600)}
-function stand(){if(seated===null)return;sbEnd(false);seatShow(false);const st=seats[seated];st.state=null;applySeat(seated);seated=null;saveLive();paper.visible=false;deskClockPivot.visible=false;userLight.intensity=0;$('desk').hidden=true;
+function stand(){if(seated===null)return;sbEnd(false);seatShow(false);const st=seats[seated];st.state=null;applySeat(seated);seated=null;setInnerOff(1.5);saveLive();paper.visible=false;deskClockPivot.visible=false;userLight.intensity=0;bulbGlow.visible=false;$('desk').hidden=true;
   tweenTo(new THREE.Vector3(st.tx+st.s*2.5,3.3,Math.min(31,st.z+3)),0,-0.16,2900,()=>{$('hint').hidden=false});updateCount()}
 
 /* ---------- other writers ---------- */
@@ -827,8 +833,10 @@ $('manuscript').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefa
 ['endMs','endWords','endMemo','timerMin'].forEach(id=>{const el=document.getElementById(id);if(el&&id!=='timerMin')el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}})});
 function fmtClock(ms){const s=Math.max(0,Math.floor(ms/1000));return [s/3600|0,(s%3600)/60|0,s%60].map(n=>String(n).padStart(2,'0')).join(':')}
 function fmtDur(ms){const m=Math.round(ms/60000);if(m<60)return m+'분';return (m/60|0)+'시간'+(m%60?' '+m%60+'분':'')}
-const MOSS=new THREE.Color(0x9cc0a2);
-function updateUserLamp(){try{const sd=$('seatDim');if(sd)sd.style.opacity={focus:0,paused:.68,break:.85,idle:.55}[S.state]}catch(e){}if(seated===null)return;const lvl={focus:1,paused:.4,break:.2,idle:.45}[S.state];setLamp(seated,lvl*1.1,S.state==='break'?MOSS:LAMP_ON);userLight.intensity=lvl*0.605}
+const MOSS=new THREE.Color(0xa7b9aa);
+/* my own lamp, seen from my seat in the hall: a soft glow on the middle of the shade, like the bulb shining through */
+const bulbGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffe0b0,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0}));bulbGlow.scale.set(0.34,0.34,1);bulbGlow.visible=false;scene.add(bulbGlow);
+function updateUserLamp(){try{const sd=$('seatDim');if(sd)sd.style.opacity={focus:0,paused:.68,break:.85,idle:.55}[S.state]}catch(e){}if(seated===null)return;const lvl={focus:1,paused:.4,break:.2,idle:.45}[S.state];setLamp(seated,lvl*1.1,S.state==='break'?MOSS:LAMP_ON);userLight.intensity=lvl*0.605;{const st=seats[seated],lp=lampPos[seated];bulbGlow.position.set(lp[0]+st.s*0.17,1.13,lp[2]);bulbGlow.material.opacity=lvl*0.5;bulbGlow.visible=S.state!=='break'}}
 function setState(s){S.state=s;updateUserLamp();updateCount();renderDesk();Sound.refresh();try{if(seated!==null)sbBeat()}catch(e){}}
 $('btnMain').onclick=()=>{if(S.state==='idle'||S.state==='paused')setState('focus');else if(S.state==='focus')setState('paused');else if(S.state==='break')setState('focus')};
 $('btnBreak').onclick=()=>{S.breaks++;S.breakLeft=settings.breakMin*60000;setState('break')};

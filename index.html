@@ -528,7 +528,10 @@ let pi=0;
 for(let z=-29.5;z<=29.5;z+=3.5)[-1,1].forEach(side=>{const P=PT[(pi++)%PT.length];const m=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.25,1.45*P.a),1.45),new THREE.MeshBasicMaterial({map:P.t,color:0x493d2f}));m.position.set(side*(W/2-0.26),2.6,z);m.rotation.y=-side*Math.PI/2;scene.add(m)});
 
 /* glow sprite texture */
-const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,214,150,.55)');gr.addColorStop(.35,'rgba(255,186,100,.26)');gr.addColorStop(.7,'rgba(255,160,70,.08)');gr.addColorStop(1,'rgba(255,150,60,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+/* soft glows are computed pixel by pixel (no canvas gradient), so the faint edges keep their exact colour instead of picking up coloured specks */
+function stopsAt(st,t){t=Math.max(0,Math.min(1,t));let i=0;while(i<st.length-2&&t>st[i+1][0])i++;const a=st[i],b=st[i+1],k=b[0]>a[0]?Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0]))):0;const al=a[4]+(b[4]-a[4])*k;if(al<=0)return[b[1],b[2],b[3],0];const ch=j=>(a[j]*a[4]+(b[j]*b[4]-a[j]*a[4])*k)/al;return[ch(1),ch(2),ch(3),al]}
+function glowData(n,r0,r1,st,body,flip){const d=new Uint8Array(n*n*4),c=n/2;for(let y=0;y<n;y++)for(let x=0;x<n;x++){const r=Math.hypot(x+.5-c,y+.5-c),h=stopsAt(st,(r-r0)/(r1-r0)),i=(y*n+x)*4;let R=h[0],G=h[1],B=h[2],A=h[3];if(body){const ba=body[i+3]/255;if(ba>0){const oa=ba+A*(1-ba);R=(body[i]*ba+R*A*(1-ba))/oa;G=(body[i+1]*ba+G*A*(1-ba))/oa;B=(body[i+2]*ba+B*A*(1-ba))/oa;A=oa}}d[i]=Math.round(R);d[i+1]=Math.round(G);d[i+2]=Math.round(B);d[i+3]=Math.round(A*255)}const t=new THREE.DataTexture(d,n,n,THREE.RGBAFormat);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.flipY=!!flip;t.needsUpdate=true;return t}
+const glowTex=glowData(64,0,32,[[0,255,214,150,.55],[.35,255,186,100,.26],[.7,255,160,70,.08],[1,255,150,60,0]]);
 function glowPoints(positions,size,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions.flat(),3));const col=new Float32Array(positions.length*3);for(let i=0;i<positions.length;i++){col[i*3]=color[0];col[i*3+1]=color[1];col[i*3+2]=color[2]}g.setAttribute('color',new THREE.BufferAttribute(col,3));const p=new THREE.Points(g,new THREE.PointsMaterial({size,map:glowTex,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true}));scene.add(p);return p}
 const sconcePos=[];for(let z=-24.5;z<=28;z+=7)[-1,1].forEach(s=>sconcePos.push([s*(W/2-0.4),PANEL+0.55,z]));
 
@@ -631,11 +634,13 @@ const skyCols=PER==='day'?['#5f9ad6','#a9cdee','#f3e6c8']:PER==='evening'?['#0e1
 const skyTex=tex(16,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,skyCols[0]);gr.addColorStop(.38,skyCols[1]);gr.addColorStop(.5,skyCols[2]);gr.addColorStop(.53,'#1a1820');gr.addColorStop(1,'#0a0a10');g.fillStyle=gr;g.fillRect(0,0,w,h)});
 ext.add(new THREE.Mesh(new THREE.SphereGeometry(330,32,16),new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false})));
 if(PER!=='day'){const sp=[];for(let i=0;i<260;i++){const a=rnd()*Math.PI*2,e=0.25+rnd()*1.2;sp.push(C.x+Math.cos(a)*Math.cos(e)*300,C.y+Math.sin(e)*300,C.z+Math.sin(a)*Math.cos(e)*300)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xdfe6ff,size:1.6,sizeAttenuation:false,fog:false,transparent:true,opacity:PER==='night'?.8:.35})))}
-{const disc=tex(256,256,(g,w,h)=>{const c=w/2;if(PER==='night'){const gl=g.createRadialGradient(c,c,30,c,c,c);gl.addColorStop(0,'rgba(200,215,255,.35)');gl.addColorStop(1,'rgba(200,215,255,0)');g.fillStyle=gl;g.fillRect(0,0,w,h);
+{const disc=(()=>{const n=256,c=n/2,cv=document.createElement('canvas');cv.width=cv.height=n;const g=cv.getContext('2d');let r0,st;
+    if(PER==='night'){r0=30;st=[[0,200,215,255,.35],[1,200,215,255,0]];
       const m=g.createRadialGradient(c-12,c-12,6,c,c,46);m.addColorStop(0,'#fbf6e6');m.addColorStop(1,'#d9d3c0');g.fillStyle=m;g.beginPath();g.arc(c,c,44,0,7);g.fill();
-      g.fillStyle='rgba(150,145,130,.35)';[[c-14,c-8,9],[c+12,c+6,7],[c-4,c+18,6],[c+16,c-16,4],[c-20,c+14,3.5]].forEach(([x,y,r])=>{g.beginPath();g.arc(x,y,r,0,7);g.fill()})}
-    else{const day=PER==='day';const gl=g.createRadialGradient(c,c,20,c,c,c);gl.addColorStop(0,day?'rgba(255,250,225,.9)':'rgba(255,190,110,.8)');gl.addColorStop(.25,day?'rgba(255,240,200,.35)':'rgba(255,150,80,.35)');gl.addColorStop(1,'rgba(255,200,140,0)');g.fillStyle=gl;g.fillRect(0,0,w,h);
-      g.fillStyle=day?'#fffaf0':'#ffd08a';g.beginPath();g.arc(c,c,30,0,7);g.fill()}});
+      g.fillStyle='rgba(150,145,130,.35)';g.save();g.beginPath();g.arc(c,c,44,0,7);g.clip();[[c-14,c-8,9],[c+12,c+6,7],[c-4,c+18,6],[c+16,c-16,4],[c-20,c+14,3.5]].forEach(([x,y,r])=>{g.beginPath();g.arc(x,y,r,0,7);g.fill()});g.restore()}
+    else{const day=PER==='day';r0=20;st=day?[[0,255,250,225,.9],[.25,255,240,200,.35],[1,255,200,140,0]]:[[0,255,190,110,.8],[.25,255,150,80,.35],[1,255,200,140,0]];
+      g.fillStyle=day?'#fffaf0':'#ffd08a';g.beginPath();g.arc(c,c,30,0,7);g.fill()}
+    return glowData(n,r0,c,st,g.getImageData(0,0,n,n).data,true)})();
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:disc,fog:false,depthWrite:false,transparent:true}));
   const el=PER==='day'?0.32:PER==='evening'?0.04:0.3,az=0.62,dist=260;sp.position.set(-Math.sin(az)*Math.cos(el)*dist,Math.sin(el)*dist,-Math.cos(az)*Math.cos(el)*dist);
   const sz=PER==='night'?34:PER==='day'?46:60;sp.scale.set(sz,sz,1);ext.add(sp)}

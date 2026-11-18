@@ -855,7 +855,7 @@ function clearHover(){hovered=null;ring.visible=false;$('tip').hidden=true;canva
 const DOOR_DARK=new THREE.Color(0x0c0704),DOOR_LIT=new THREE.Color(0x4a2e14);let doorLit=false;
 function doorGlow(on){if(doorLit===on)return;doorLit=on;door.material.color.copy(on?DOOR_LIT:DOOR_DARK);inLeafMat.color.set(on?0x6e665c:0x4d4841)}
 function doorHit(x,y){ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ndc,camera);const h=ray.intersectObject(door);return h.length>0&&h[0].distance<40}
-let tapTs=0;function tap(x,y){if(tw||mode!=='inside')return;if(seated!==null){if(tmSprite.visible){const v=tmSprite.position.clone().project(camera);const sx=(v.x+1)/2*innerWidth,sy=(1-v.y)/2*innerHeight;if(v.z<1&&Math.abs(sx-x)<90&&Math.abs(sy-y)<45){timerTap(tapTs);return}}ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ndc,camera);if(ray.intersectObject(deskClock,true).length){toggleClock();return}if(doorHit(x,y))toast('일어난 뒤에 나갈 수 있어요');return}const i=pick(x,y);if(i===null){if(doorHit(x,y))exitHall();return}if(seats[i].state){toast(seats[i].state==='break'?'잠시 쉬러 간 사람의 자리예요':'이미 누군가 쓰고 있는 자리예요');return}sit(i)}
+let tapTs=0;function tap(x,y){if(tw||mode!=='inside')return;if(seated!==null){if(tmSprite.visible){const v=tmSprite.position.clone().project(camera);const sx=(v.x+1)/2*innerWidth,sy=(1-v.y)/2*innerHeight;if(v.z<1&&Math.abs(sx-x)<90&&Math.abs(sy-y)<45){timerTap(tapTs);return}}ndc.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(ndc,camera);if(ray.intersectObject(deskClock,true).length){toggleClock();return}if(doorHit(x,y))toast('일어난 뒤에 나갈 수 있어요');return}const i=pick(x,y);if(i===null){if(doorHit(x,y)){if(coarsePtr&&!doorIsNear())toast(LANG==='en'?'Walk up to the door to leave':'문 가까이 가면 나갈 수 있어요','hud');else exitHall()}return}if(seats[i].state){toast(seats[i].state==='break'?'잠시 쉬러 간 사람의 자리예요':'이미 누군가 쓰고 있는 자리예요','hud');return}sit(i)}
 
 /* ---------- sit / stand ---------- */
 let seated=null;
@@ -1067,7 +1067,7 @@ function toggleSheet(id,btn){const el=$(id),open=el.hidden;['soundSheet','record
 $('btnSound').onclick=()=>{Sound.init();toggleSheet('soundSheet',$('btnSound'))};
 $('btnRecords').onclick=()=>{renderRecords();toggleSheet('recordSheet',$('btnRecords'))};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{$(b.dataset.close).hidden=true;$('btnSound').setAttribute('aria-pressed','false');$('btnRecords').setAttribute('aria-pressed','false')});
-let toastT;function toast(msg,at){const t=$('toast');t.textContent=msg;t.hidden=false;if(at&&seated!==null){seatLayout();const r=$('seatImg').getBoundingClientRect();t.style.left=(innerWidth/2)+'px';t.style.top=Math.min(innerHeight*.8,r.top+r.height*.64)+'px'}else if(at){const v=new THREE.Vector3(at[0],at[1],at[2]).project(camera);t.style.left=((v.x+1)/2*innerWidth)+'px';t.style.top=Math.min(innerHeight*0.8,((1-v.y)/2*innerHeight)+18)+'px'}else{t.style.left='';t.style.top=''}t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{t.style.opacity=0;setTimeout(()=>t.hidden=true,400)},2600)}
+let toastT;function toast(msg,at){const t=$('toast');t.textContent=msg;t.hidden=false;t.style.whiteSpace=at==='hud'?'nowrap':'';t.style.maxWidth=at==='hud'?'none':'';if(at==='hud'){/* centred across the screen, its top one button-height below the 소리·기록 buttons */const b=$('btnRecords').getBoundingClientRect(),y=b.bottom+b.height;t.style.left=(innerWidth/2)+'px';t.style.top=y+'px';const r=t.getBoundingClientRect();t.style.top=(y+(y-r.top))+'px'}else if(at&&seated!==null){seatLayout();const r=$('seatImg').getBoundingClientRect();t.style.left=(innerWidth/2)+'px';t.style.top=Math.min(innerHeight*.8,r.top+r.height*.64)+'px'}else if(at){const v=new THREE.Vector3(at[0],at[1],at[2]).project(camera);t.style.left=((v.x+1)/2*innerWidth)+'px';t.style.top=Math.min(innerHeight*0.8,((1-v.y)/2*innerHeight)+18)+'px'}else{t.style.left='';t.style.top=''}t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{t.style.opacity=0;setTimeout(()=>t.hidden=true,400)},2600)}
 
 /* ---------- leave the hall ---------- */
 function exitHall(){if(going||tw||seated!==null||mode!=='inside')return;going=true;doorGlow(true);clearHover();$('hint').hidden=true;['soundSheet','recordSheet'].forEach(s=>$(s).hidden=true);
@@ -1131,7 +1131,7 @@ const I18N={
 '달빛 아래 돔 도서관 앞이에요.':'The domed library by moonlight.','아직 불이 켜진 자리가 있어요.':'A few desks are still lit.',
 '도서관으로 들어가기':'Enter the library',
 '드래그로 둘러보기 · 휠로 이동':'Drag to look around · Scroll to move','드래그로 둘러보기 · 두 손가락으로 앞뒤 이동':'Drag to look around · Two fingers to move',
-'빈 의자를 눌러 앉으세요':'Tap an empty chair to sit','빈 자리 · 눌러서 앉기':'Empty seat · tap to sit','밖으로 나가기':'Go outside','일어난 뒤에 나갈 수 있어요':'Stand up first to leave',
+'빈 의자를 눌러 앉으세요':'Tap an empty chair to sit','빈 자리 · 눌러서 앉기':'Empty seat · tap to sit','밖으로 나가기':'Go outside','일어난 뒤에 나갈 수 있어요':'Stand up first to leave','문 가까이 가면 나갈 수 있어요':'Walk up to the door to leave',
 '잠시 쉬러 간 사람의 자리예요':"Someone's on a break here",'이미 누군가 쓰고 있는 자리예요':'Someone is already writing here',
 '작업 책상':'Writing desk','작업 중인 원고 이름':'Manuscript title','원고 이름':'Manuscript title','일어나기':'Stand up','접기':'Fold','펼치기':'Expand',
 '대기':'Idle','집중 중':'Focusing','일시정지':'Paused','휴식 중':'On break',
@@ -1299,6 +1299,11 @@ sbRpc('log_visit',{p_anon:sbAnon,p_lang:LANG,p_device:sbDev}).then(()=>sbRpc('ge
 setTimeout(()=>{if(mode==='outside')setMode('outside')},0);
 /* no right-click / two-finger-click menu over the 3D hall or the desk picture */
 ['scene','seatView'].forEach(id=>{const el=$(id);if(el)el.addEventListener('contextmenu',e=>e.preventDefault())});
+/* phones have no hover: walking up to the door lights it softly and shows "밖으로 나가기", and a tap on it then leaves */
+const DOOR_NEAR=10,dtip=document.createElement('div');dtip.className='tip';dtip.hidden=true;document.body.appendChild(dtip);let nearK=0;const LEAF_D=new THREE.Color(0x4d4841),LEAF_L=new THREE.Color(0x6e665c),dV=new THREE.Vector3();
+function doorIsNear(){return mode==='inside'&&seated===null&&!tw&&!going&&Math.hypot(cam.pos.x,cam.pos.z-L/2)<DOOR_NEAR}
+function doorNear(dt){const on=doorIsNear();nearK+=((on?1:0)-nearK)*Math.min(1,dt*0.004);if(!doorLit)inLeafMat.color.copy(LEAF_D).lerp(LEAF_L,nearK);
+  if(nearK>0.05&&!going){dV.set(0,5.4,L/2-0.3).project(camera);if(dV.z<1&&Math.abs(dV.x)<1.1){dtip.textContent=LANG==='en'?'Go outside':'밖으로 나가기';dtip.style.left=((dV.x+1)/2*innerWidth)+'px';dtip.style.top=Math.max(70,(1-dV.y)/2*innerHeight)+'px';dtip.style.opacity=Math.min(1,nearK*1.2);dtip.hidden=false}else dtip.hidden=true}else dtip.hidden=true}
 /* ---------- loop ---------- */
 let last=performance.now(),uiT=0;
 function frame(now){const dt=Math.min(200,now-last);last=now;
@@ -1309,6 +1314,7 @@ function frame(now){const dt=Math.min(200,now-last);last=now;
   uiT+=dt;if(uiT>250&&seated!==null&&!$('desk').hidden){uiT=0;renderDesk()}
   if(mode==='outside'){const k=doorOpenT?Math.min(1,(now-doorOpenT)/1500):0,e=k*k*(3-2*k);leaves.forEach(l=>l.piv.rotation.y=l.sd*e*1.3)}
   if(mode==='inside')updCandles(now*0.001);
+  if(coarsePtr)doorNear(dt);
   if(deskClockPivot.visible){const tgt=clockBase+(clockHidden?Math.PI:0);clockYaw+=(tgt-clockYaw)*Math.min(1,dt*0.008);const sk=clockShake&&now-clockShake<2200?Math.sin(now*0.06)*0.08*(1-(now-clockShake)/2200):0;deskClockPivot.rotation.y=clockYaw+sk;deskClock.rotation.z=sk}
   if(mode==='outside'&&!tw&&!going){if(!drag)orbit.a+=dt*0.00003;orbitCam()}
   applyCam();renderer.render(scene,camera);requestAnimationFrame(frame)}
